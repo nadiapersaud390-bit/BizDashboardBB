@@ -11,10 +11,10 @@ const rate = (n,d) => d ? n/d : null;
 const pct = n => n == null ? 'N/A' : (n*100).toFixed(1)+'%';
 function teamOf(team,name) {
  const t=String(team||'').trim().toUpperCase();
- const aliases={BB:'BB',BERB:'BB',BERBICE:'BB',PR:'PR',PROV:'PR',PROVIDENCE:'PR',RM:'RM',REMOTE:'RM'};
+ const aliases={BB:'BB',BERB:'BB',BERBICE:'BB',PR:'PR',PROV:'PR',PROVIDENCE:'PR',RM:'GTM',GTM:'GTM',REMOTE:'GTM'};
  if(aliases[t]) return aliases[t];
  const n=String(name||'').toUpperCase();
- if(/^(RM |REMOTE |GTR|GTM)/.test(n))return 'RM';
+ if(/^(RM |REMOTE |GTR|GTM)/.test(n))return 'GTM';
  if(/^GYB/.test(n))return 'BB';
  return t || 'Unassigned';
 }
@@ -89,7 +89,7 @@ function open(){
  modal.innerHTML=`<div class="ar-shell"><header class="ar-head"><div><div class="ar-kicker">People operations / Attendance</div><h2 id="ar-title">Attendance reports</h2><div class="ar-muted">Overall insights, individual history and professional downloads</div></div><button type="button" class="ar-btn secondary close" id="ar-close" aria-label="Close reports">×</button></header><div class="ar-body"><div class="ar-filters">
  <label>Period<select id="ar-period"><option value="month">This month</option><option value="last">Last month</option><option value="week">This week</option><option value="year">This year</option><option value="all">All recorded history</option><option value="custom">Custom dates</option></select></label>
  <label>From<input type="date" id="ar-from"></label><label>To<input type="date" id="ar-to"></label>
- <label>Team<select id="ar-team"><option value="ALL">All teams</option><option value="BB">Berbice</option><option value="PR">Providence</option><option value="RM">Remote</option><option value="Unassigned">Unassigned</option></select></label>
+ <label>Team<select id="ar-team"><option value="ALL">All teams</option><option value="BB">Berbice</option><option value="PR">Providence</option><option value="GTM">Remote (GTM)</option><option value="Unassigned">Unassigned</option></select></label>
  <label>Employee<select id="ar-agent"><option value="ALL">Everyone</option></select></label><button type="button" class="ar-btn" id="ar-generate">Generate report</button><button type="button" class="ar-btn secondary" id="ar-refresh">Refresh data</button></div>
  <div id="ar-message" class="ar-message" role="status" aria-live="polite"></div><div id="ar-results" hidden><div class="ar-actions"><div id="ar-scope" class="ar-muted"></div><button type="button" class="ar-btn secondary" id="ar-all">View everyone</button><button type="button" class="ar-btn" id="ar-excel">Download Excel</button><button type="button" class="ar-btn" id="ar-pdf">Download PDF</button></div><div id="ar-cards" class="ar-cards"></div><div class="ar-charts"><div class="ar-chart"><canvas id="ar-status-chart" width="900" height="470" role="img" aria-label="Attendance status totals"></canvas></div><div class="ar-chart"><canvas id="ar-trend-chart" width="900" height="470" role="img" aria-label="Attendance daily trend"></canvas></div></div><h3 class="ar-section-title">Employee summary</h3><p class="ar-muted">Click a name to open the individual report. Rates use recorded statuses only.</p><div id="ar-summary" class="ar-table-wrap"></div><h3 class="ar-section-title">Dated attendance history</h3><div class="ar-actions"><input id="ar-search" class="ar-search" aria-label="Search history" placeholder="Search name, date, status or notes"><span class="ar-muted">Search filters this preview only. Downloads contain the full selected report.</span></div><div id="ar-detail" class="ar-table-wrap"></div><div class="ar-pagination"><button type="button" class="ar-btn secondary" id="ar-prev">Previous</button><span id="ar-pages" class="ar-muted"></span><button type="button" class="ar-btn secondary" id="ar-next">Next</button></div><div class="ar-note">${esc(RULES)}</div></div></div></div>`;
  document.body.appendChild(modal);

@@ -32,7 +32,7 @@ body { background-color: #020617; font-family: 'Inter', sans-serif; color: white
     box-shadow: 0 8px 20px rgba(0,0,0,0.12);
 }
 
-/* ── PR/BB/RM CARD ── */
+/* ── PR/BB/GTM CARD ── */
 .prbb-card {
     background: rgba(255,255,255,0.03);
     border: 1px solid rgba(255,255,255,0.09);

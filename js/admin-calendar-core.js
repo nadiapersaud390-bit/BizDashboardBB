@@ -64,7 +64,7 @@ function prepareBirthdayImport(rows,roster){
  });
  return {matched,unmatched,headerRowIndex:headerIndex};
 }
-function team(t){t=String(t||'').toUpperCase();return ({BERBICE:'BB',BERB:'BB',PROVIDENCE:'PR',PROV:'PR',REMOTE:'RM'})[t]||t;}
+function team(t){t=String(t||'').toUpperCase();return ({BERBICE:'BB',BERB:'BB',PROVIDENCE:'PR',PROV:'PR',REMOTE:'RM',GTM:'RM'})[t]||t;}
 function sort(a,b){return (a.date+(a.time||'00:00')).localeCompare(b.date+(b.time||'00:00'))||String(a.title||'').localeCompare(String(b.title||''));}
 function occurrence(e){return e.id+'_'+e.date+'_'+(e.revision||1)+(e.reminderPhase?'_'+e.reminderPhase:'');}
 function due(e,now){if(['Declined','Cancelled'].includes(e.status)||Number(e.reminder)<0||!valid(e.date))return false;const at=Date.parse(e.date+'T'+(e.time||'09:00')+':00-04:00'),until=Date.parse((e.endDate||e.date)+'T23:59:59-04:00');return now>=at-Number(e.reminder)*60000&&now<=until;}

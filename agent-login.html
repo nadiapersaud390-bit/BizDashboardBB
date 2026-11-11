@@ -167,6 +167,9 @@
     <span class="clock-time" id="clock-display">--:-- --</span>
     <span id="late-badge">⏰ Late Window</span>
   </div>
+  <div id="shift-time-note" style="margin:-12px 0 20px;text-align:center;font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:.02em;">
+    Shift starts at 10:00 AM Eastern Time · 15-minute grace · Clock shown in Guyana time
+  </div>
 
   <div id="login-form">
     <label for="ytel-input">Your Ytel ID / Super Admin</label>
@@ -377,12 +380,14 @@
 
 </script>
 <script>
+  const GUYANA_TIME_ZONE = 'America/Guyana';
+  const SHIFT_TIME_ZONE = 'America/New_York';
   const SHIFT_HOUR = 10;
   const SHIFT_MINUTE = 0;
   const GRACE_MINUTES = 15;
 
   function getTodayISO() {
-    return formatGuyanaDateISO(guyanaTime());
+    return formatGuyanaDateISO(new Date());
   }
 
   function getStoredAttendance(ytelId) {
@@ -400,17 +405,9 @@
     } catch (e) {}
   }
 
-  function guyanaTime() {
-    return new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Guyana' }));
-  }
-
-  function pad(n) {
-    return String(n).padStart(2, '0');
-  }
-
   function formatGuyanaDateISO(d) {
     const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Guyana',
+      timeZone: GUYANA_TIME_ZONE,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'
@@ -423,7 +420,7 @@
 
   function getGuyanaWeekday(d) {
     return new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Guyana',
+      timeZone: GUYANA_TIME_ZONE,
       weekday: 'short'
     }).format(d);
   }
@@ -444,7 +441,7 @@
   }
 
   function updateAgentStreak(profile) {
-    const today = guyanaTime();
+    const today = new Date();
     const todayISO = formatGuyanaDateISO(today);
     const weekday = getGuyanaWeekday(today);
     const allStreaks = JSON.parse(localStorage.getItem('biz_agent_streaks_v1') || '{}');
@@ -466,20 +463,63 @@
   }
 
   function fmtTime(d) {
-    const h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
-    return pad(h % 12 || 12) + ':' + pad(m) + ':' + pad(s) + ' ' + (h >= 12 ? 'PM' : 'AM');
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: GUYANA_TIME_ZONE,
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+    }).formatToParts(d).reduce((acc, part) => {
+      if (part.type !== 'literal') acc[part.type] = part.value;
+      return acc;
+    }, {});
+    return parts.hour + ':' + parts.minute + ':' + parts.second + ' ' + parts.dayPeriod;
   }
 
-  function checkLate() {
-    const g = guyanaTime();
-    const now = g.getHours() * 60 + g.getMinutes();
+  function checkLate(d = new Date()) {
+    // Attendance follows the 10:00 AM Eastern shift. Intl applies US daylight
+    // saving rules automatically, while Guyana attendance dates stay year-round.
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: SHIFT_TIME_ZONE,
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(d).reduce((acc, part) => {
+      if (part.type !== 'literal') acc[part.type] = part.value;
+      return acc;
+    }, {});
+    const now = Number(parts.hour) * 60 + Number(parts.minute);
     const gate = SHIFT_HOUR * 60 + SHIFT_MINUTE + GRACE_MINUTES;
     return now > gate;
   }
 
+  function getZoneOffsetMinutes(d, timeZone) {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    }).formatToParts(d).reduce((acc, part) => {
+      if (part.type !== 'literal') acc[part.type] = part.value;
+      return acc;
+    }, {});
+    const zoneWallTime = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour), Number(parts.minute), Number(parts.second)
+    );
+    return Math.round((zoneWallTime - d.getTime()) / 60000);
+  }
+
+  function updateShiftTimeNote(d = new Date()) {
+    const note = document.getElementById('shift-time-note');
+    if (!note) return;
+    const offsetChange = getZoneOffsetMinutes(d, GUYANA_TIME_ZONE) - getZoneOffsetMinutes(d, SHIFT_TIME_ZONE);
+    const startMinutes = (SHIFT_HOUR * 60) + SHIFT_MINUTE + offsetChange;
+    const hour24 = Math.floor(startMinutes / 60) % 24;
+    const minute = startMinutes % 60;
+    const hour12 = hour24 % 12 || 12;
+    const startInGuyana = `${hour12}:${String(minute).padStart(2, '0')} ${hour24 >= 12 ? 'PM' : 'AM'}`;
+    note.textContent = `Shift starts at 10:00 AM Eastern Time (${startInGuyana} Guyana time right now) · 15-minute grace`;
+  }
+
   function tickClock() {
-    document.getElementById('clock-display').textContent = fmtTime(guyanaTime());
-    document.getElementById('late-badge').style.display = checkLate() ? 'inline-block' : 'none';
+    const now = new Date();
+    document.getElementById('clock-display').textContent = fmtTime(now);
+    document.getElementById('late-badge').style.display = checkLate(now) ? 'inline-block' : 'none';
+    updateShiftTimeNote(now);
   }
 
   tickClock();
@@ -727,7 +767,7 @@
     }
 
     const status = checkLate() ? 'Late' : 'Present';
-    const clockedAt = fmtTime(guyanaTime());
+    const clockedAt = fmtTime(new Date());
 
     // Save attendance to Firebase RTDB
     if (typeof window._rtdbSaveAttendance === 'function') {
@@ -800,7 +840,7 @@
 
   function showResult(data, status, ytelId, clockedAt) {
     const late = status === 'Late';
-    const now = guyanaTime();
+    const now = new Date();
     const displayTime = clockedAt || fmtTime(now);
     const dateStr = now.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' });
 

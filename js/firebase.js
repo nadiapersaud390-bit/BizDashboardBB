@@ -1849,7 +1849,7 @@ function _leadAlertTrimTeamPrefix(value) {
     const parts = String(value || '').trim().split(/\s+/);
     if (parts.length <= 1) return String(value || '').trim();
     const first = String(parts[0] || '').toUpperCase();
-    if (/^(GYB|GYP|PR|BB|RM)$/.test(first)) return parts.slice(1).join(' ');
+    if (/^(GYB|GYP|PR|BB|RM|GTM)$/.test(first)) return parts.slice(1).join(' ');
     return String(value || '').trim();
 }
 function _leadAlertSameAgentName(a, b) {

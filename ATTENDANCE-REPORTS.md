@@ -27,7 +27,7 @@ Leave, Personal Out, Off, Holiday and unknown statuses are reported separately a
 
 Only saved attendance records are counted. Missing records are **not** confirmed absences. The existing daily attendance screen may display an unsaved missing record as Absent; reporting deliberately does not convert that default into a confirmed absence. Record or correct the status in Attendance before relying on it in a report.
 
-Weekends are included when records exist. Dates use Guyana time. Future date ranges are rejected. Times late count the saved Late status; minutes late and total hours worked are unavailable because reliable scheduled start and clock-out data are not supplied. Team membership uses the saved record team, with the current roster as fallback. Records deleted from Firebase cannot be reconstructed. Last-edited fields are not a full audit log.
+Weekends are included when records exist. The clock-in rule follows a 10:00 AM Eastern Time start with a 15-minute grace period and adjusts automatically for Eastern daylight saving. Displayed clock-in times and attendance dates use Guyana time. Future date ranges are rejected. Times late count the saved Late status; minutes late and total hours worked are unavailable because reliable scheduled start and clock-out data are not supplied. Team membership uses the saved record team, with the current roster as fallback. Records deleted from Firebase cannot be reconstructed. Last-edited fields are not a full audit log.
 
 ## Installation
 

@@ -74,7 +74,8 @@ window.apAutoFillYtel = function() {
 
     const prefixMap = { BB: 'GYB', PR: 'GYP', RM: 'GTM' };
     const prefix = prefixMap[team] || 'GYP';
-    ytelInput.value = `${prefix} ${name.trim().toUpperCase()} (${team})`;
+    const teamCode = team === 'RM' ? 'GTM' : team;
+    ytelInput.value = `${prefix} ${name.trim().toUpperCase()} (${teamCode})`;
 };
 
 // Older cached profile fragments may not contain the scheduled-break inputs.
@@ -194,7 +195,7 @@ window.apFilterAgents = function() {
     const q = search.toLowerCase();
     const filtered = allAgentProfiles.filter(p => {
         const matchSearch = (p.fullName || '').toLowerCase().includes(q) || String(p.userId || '').includes(q) || (p.ytelName || '').toLowerCase().includes(q);
-        const matchTeam = teamFilter === 'ALL' || p.team === teamFilter;
+        const matchTeam = teamFilter === 'ALL' || normalizeTeam(p.team, p.fullName) === normalizeTeam(teamFilter);
         return matchSearch && matchTeam;
     });
 
@@ -497,7 +498,7 @@ window.apOpenModal = async function(mode = 'add', userId = null, sourceProfile =
         document.getElementById('ap-form-id').value = agent.userId;
         document.getElementById('ap-userid').value = agent.userId;
         document.getElementById('ap-name').value = agent.fullName || '';
-        document.getElementById('ap-team').value = agent.team || 'PR';
+        document.getElementById('ap-team').value = normalizeTeam(agent.team, agent.fullName);
         document.getElementById('ap-ytel-name').value = agent.ytelName || '';
         document.getElementById('ap-shift').value = agent.shift || '10:00AM-7:00PM';
         document.getElementById('ap-status').value = agent.status || 'Agent';

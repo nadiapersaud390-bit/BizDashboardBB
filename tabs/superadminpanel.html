@@ -390,7 +390,7 @@
             <div class="flex flex-wrap gap-4">
                 <input type="text" id="ap-search-input" oninput="apFilterAgents()" placeholder="Search by name, Ytel ID..." class="flex-1 bg-black/40 border border-white/10 rounded-xl p-3 text-white text-sm">
                 <select id="ap-team-filter" onchange="apFilterAgents()" class="bg-black/40 border border-white/10 rounded-xl p-3 text-white text-sm">
-                    <option value="ALL">All Teams</option><option value="BB">Berbice</option><option value="PR">Providence</option><option value="RM">Remote</option>
+                    <option value="ALL">All Teams</option><option value="BB">Berbice</option><option value="PR">Providence</option><option value="RM">Remote (GTM)</option>
                 </select>
             </div>
         </div>
@@ -431,7 +431,7 @@
             <button onclick="filterAttTeam('ALL')" id="att-t-all" class="att-team-btn active">All Teams</button>
             <button onclick="filterAttTeam('BB')" id="att-t-bb" class="att-team-btn">Berbice</button>
             <button onclick="filterAttTeam('PR')" id="att-t-pr" class="att-team-btn">Providence</button>
-            <button onclick="filterAttTeam('RM')" id="att-t-rm" class="att-team-btn">Remote</button>
+            <button onclick="filterAttTeam('RM')" id="att-t-rm" class="att-team-btn">Remote (GTM)</button>
         </div>
         <div id="att-view-daily" class="att-view-content">
             <div class="flex flex-wrap gap-4 mb-4 text-sm items-center justify-between">
@@ -544,7 +544,7 @@
                 <option value="ALL" class="bg-slate-900">All Teams</option>
                 <option value="BB" class="bg-slate-900">BB Team</option>
                 <option value="PR" class="bg-slate-900">PR Team</option>
-                <option value="RM" class="bg-slate-900">RM Team</option>
+                <option value="RM" class="bg-slate-900">GTM Team</option>
             </select>
         </div>
         <div id="ah-coaching-inline" class="hidden bg-white/5 p-6 rounded-2xl mb-6 border border-cyan-400/20">
@@ -586,7 +586,7 @@
                 <option value="ALL" class="bg-slate-900">All Teams</option>
                 <option value="BB" class="bg-slate-900">BB Team</option>
                 <option value="PR" class="bg-slate-900">PR Team</option>
-                <option value="RM" class="bg-slate-900">RM Team</option>
+                <option value="RM" class="bg-slate-900">GTM Team</option>
             </select>
         </div>
         <div id="ah-monitoring-inline" class="hidden bg-white/5 p-6 rounded-2xl mb-6 border border-purple-400/20">
@@ -1205,7 +1205,7 @@
                         <select id="agentTeam" class="agent-form-select">
                             <option value="BB">🏠 Berbice (BB)</option>
                             <option value="PR">🏢 Providence (PR)</option>
-                            <option value="RM">💻 Remote (RM)</option>
+                            <option value="RM">💻 Remote (GTM)</option>
                         </select>
                     </div>
                     <div class="agent-form-group">
@@ -1996,7 +1996,7 @@ If customer reacts OK: Okay, go on..." rows="8"></textarea>
         container.innerHTML = filtered.map(agent => {
             const agentName = agent.fullName || agent.name || 'Unknown';
             const ytelId = agent.ytelId || agent.phone || agent.ytelName || '—';
-            const team = agent.team || '—';
+            const team = agent.team === 'RM' ? 'GTM' : (agent.team || '—');
             const status = agent.status || 'Agent';
             const statusClass = statusClassMap[status] || 'status-agent';
             const shiftTime = agent.shiftTime || agent.shift || 'Not set';

@@ -6,7 +6,7 @@ const DAY_FULL  = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'
 const TEAM_CONFIG = {
   PR: { label: 'PROV', short: 'Prov', color: '#a78bfa', rgb: '167,139,250' },
   BB: { label: 'BERB', short: 'Berb', color: '#c084fc', rgb: '192,132,252' },
-  RM: { label: 'RM', short: 'Remote', color: '#38bdf8', rgb: '56,189,248' }
+  RM: { label: 'GTM', short: 'Remote', color: '#38bdf8', rgb: '56,189,248' }
 };
 const REMOTE_AGENT_NAMES = new Set();
 const REMOTE_AGENT_CLEAN_NAMES = new Set();
@@ -27,7 +27,7 @@ function normalizeTeam(team, name) {
   if (REMOTE_AGENT_CLEAN_NAMES.has(rawName)) return 'RM';
   if (rawName.startsWith('RM ') || rawName.startsWith('REMOTE ') || rawName.startsWith('GTR') || rawName.startsWith('GTM')) return 'RM';
   if (rawName.startsWith('GYB')) return 'BB';
-  if (['RM', 'REMOTE'].includes(rawTeam)) return 'RM';
+  if (['RM', 'GTM', 'REMOTE'].includes(rawTeam)) return 'RM';
   if (['BB', 'BERB', 'BERBICE'].includes(rawTeam)) return 'BB';
   if (['PR', 'PROV', 'PROVIDENCE'].includes(rawTeam)) return 'PR';
   return 'PR';
@@ -64,7 +64,7 @@ window.rebuildRemoteAgentsFromRoster = function(profiles) {
   REMOTE_AGENT_CLEAN_NAMES.clear();
   (profiles || []).forEach(function(p) {
     const team = String(p.team || '').trim().toUpperCase();
-    if (team === 'RM' || team === 'REMOTE') {
+    if (team === 'RM' || team === 'GTM' || team === 'REMOTE') {
       const fullName = String(p.fullName || p.name || '').trim().toUpperCase();
       if (fullName) {
         REMOTE_AGENT_NAMES.add(fullName);

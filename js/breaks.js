@@ -103,10 +103,11 @@
     const next = activeRecords().map(C.dueAt).filter(t => t > now()).sort((a,b) => a-b)[0];
     if (next && live()) deadlineTimer = setTimeout(() => { tick(); scheduleDeadline(); }, Math.min(2147483647, Math.max(0, next - now())));
   }
-  const teamNames = {ALL:'All teams', BB:'Berbice', PR:'Providence', RM:'Remote'};
+  const teamNames = {ALL:'All teams', BB:'Berbice', PR:'Providence', RM:'Remote (GTM)'};
   function matchesTeam(item) {
     const current = roster.find(a => String(a.userId) === String(item.userId));
-    const team = String(current?.team || item.team || '').trim().toUpperCase();
+    const rawTeam = String(current?.team || item.team || '').trim().toUpperCase();
+    const team = ['GTM', 'REMOTE'].includes(rawTeam) ? 'RM' : rawTeam;
     return selectedTeam === 'ALL' || team === selectedTeam;
   }
   function teamTabs() {
@@ -123,6 +124,7 @@
       const schedule = a.breakSchedule?.[slot];
       const configured = C.validSchedule(schedule, slot);
       const status = active ? 'On break' : record?.returnedAt ? 'Returned' : configured ? 'Not started' : 'Not scheduled';
+      const teamLabel = ['RM', 'GTM', 'REMOTE'].includes(String(a.team || '').trim().toUpperCase()) ? 'GTM' : (a.team || '');
       const search = `${a.fullName || ''} ${id} ${a.team || ''}`.toLowerCase();
       return `<tr data-break-roster-row="${esc(search)}" ${search.includes(rosterSearch.toLowerCase()) ? '' : 'hidden'}><td><strong>${esc(a.fullName || id)}</strong><small>${esc(a.team || '')} • ${esc(id)}</small></td><td>${slot === 'morning' ? 'Morning' : 'Afternoon'}</td><td>${esc(timeLabel(schedule?.time))}</td><td>${configured ? schedule.minutes + ' min' : 'Not set'}</td><td>${record ? stamp(record.startedAt) : '—'}${active && active.date !== renderedDay ? '<small>' + esc(active.date) + '</small>' : ''}</td><td>${record?.returnedAt ? stamp(record.returnedAt) : '—'}</td><td>${active ? `<span class="break-timer break-roster-timer" data-break-timer="${esc(id)}"></span>` : record?.returnedAt ? C.duration(record.returnedAt-record.startedAt) + ' used' : '—'}${record && record.minutes !== schedule?.minutes ? '<small>Started with ' + record.minutes + ' min</small>' : ''}</td><td>${record?.returnedAt ? C.duration(record.returnedAt-C.dueAt(record)) : '—'}</td><td><span class="break-status-pill" ${active ? `data-break-status="${esc(id)}"` : ''}>${status}</span></td><td>${canEditBreaks() ? `<button type="button" class="break-edit-button" data-edit-breaks="${esc(id)}" data-edit-slot="${slot}" ${!live() ? 'disabled' : ''}>Set breaks</button>` : '<span class="break-hint">View only</span>'}</td></tr>`;
     })).join('');
@@ -149,7 +151,7 @@
     } else {
       const records = activeRecords().filter(matchesTeam);
       const overdue = records.filter(r => now() >= C.dueAt(r)).length;
-      content = teamTabs() + `<div class="break-summary"><span><b data-break-count>${records.length}</b> on break</span><span><b data-overdue-count>${overdue}</b> overdue</span><button data-voice ${!('speechSynthesis' in window) ? 'disabled' : ''}>${!('speechSynthesis' in window) ? 'Voice unavailable in this browser' : audioEnabled ? 'Voice alerts on • Test' : 'Enable voice alerts'}</button><button data-notifications ${!notificationSupported() ? 'disabled' : ''}>${notificationLabel()}</button></div><div class="break-live-list">${records.map(r => `<div class="break-current"><div><strong>${esc(r.name)}</strong><p>${esc(r.team)} • ${esc(r.slot)} • Started ${stamp(r.startedAt)} • ${r.minutes} min</p></div><strong class="break-timer" data-break-timer="${esc(r.userId)}"></strong></div>`).join('') || '<p class="break-hint">No agents are currently on break.</p>'}</div>`;
+      content = teamTabs() + `<div class="break-summary"><span><b data-break-count>${records.length}</b> on break</span><span><b data-overdue-count>${overdue}</b> overdue</span><button data-voice ${!('speechSynthesis' in window) ? 'disabled' : ''}>${!('speechSynthesis' in window) ? 'Voice unavailable in this browser' : audioEnabled ? 'Voice alerts on • Test' : 'Enable voice alerts'}</button><button data-notifications ${!notificationSupported() ? 'disabled' : ''}>${notificationLabel()}</button></div><div class="break-live-list">${records.map(r => `<div class="break-current"><div><strong>${esc(r.name)}</strong><p>${esc(r.team === 'RM' || r.team === 'GTM' ? 'GTM' : r.team)} • ${esc(r.slot)} • Started ${stamp(r.startedAt)} • ${r.minutes} min</p></div><strong class="break-timer" data-break-timer="${esc(r.userId)}"></strong></div>`).join('') || '<p class="break-hint">No agents are currently on break.</p>'}</div>`;
       content += rosterOverview();
       const todayRecords = Object.values(states).flatMap(s => Object.values(s.days?.[renderedDay] || {})).filter(r => r.returnedAt && matchesTeam(r));
       content += `<details class="break-history"><summary>Today’s returns (${todayRecords.length})</summary><div class="break-table-wrap"><table><thead><tr><th>Agent</th><th>Break</th><th>Started</th><th>Returned</th><th>Time used</th><th>Overrun</th></tr></thead><tbody>${todayRecords.sort((a,b) => b.returnedAt-a.returnedAt).map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.slot)}</td><td>${stamp(r.startedAt)}</td><td>${stamp(r.returnedAt)}</td><td>${C.duration(r.returnedAt-r.startedAt)}</td><td>${C.duration(r.returnedAt-C.dueAt(r))}</td></tr>`).join('') || '<tr><td colspan="6">No returns recorded today.</td></tr>'}</tbody></table></div></details><p class="break-hint">Use Set breaks beside an agent to update their profile’s morning and afternoon times and minutes. Changes apply to future breaks; a running timer keeps its original duration. Enable voice and browser notifications, then keep this dashboard open. Alerts continue while you use other dashboard sections or browser tabs. Sleeping devices or suspended tabs may delay alerts.</p>`;

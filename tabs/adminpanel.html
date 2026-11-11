@@ -78,7 +78,7 @@
                     <input type="hidden" id="qa-edit-id" value="">
                     <div class="qa-form-grid qa-core-fields">
                         <label>Agent <select id="qa-agent" required><option value="">Select an agent</option></select><span id="qa-agent-status" class="qa-inline-status" role="status">Loading active agent list…</span></label>
-                        <label>Team <select id="qa-team"><option value="">Select team</option><option value="BB">Berbice</option><option value="PR">Providence</option><option value="RM">Remote</option></select></label>
+                        <label>Team <select id="qa-team"><option value="">Select team</option><option value="BB">Berbice</option><option value="PR">Providence</option><option value="RM">Remote (GTM)</option></select></label>
                         <label>Call date <input type="date" id="qa-date" required></label>
                         <label>Call Number <input type="text" id="qa-call-number" maxlength="80" placeholder="Call reference"></label>
                         <label>Customer Number <input type="tel" id="qa-customer-number" autocomplete="off" maxlength="40" placeholder="Customer phone number"></label>
@@ -155,7 +155,7 @@
                     <div class="qa-filters qa-no-print">
                         <label>From <input type="date" id="qa-filter-from" onchange="qaRenderReport()"></label>
                         <label>To <input type="date" id="qa-filter-to" onchange="qaRenderReport()"></label>
-                        <label>Team <select id="qa-filter-team" onchange="qaRenderReport()"><option value="">All teams</option><option value="BB">Berbice</option><option value="PR">Providence</option><option value="RM">Remote</option></select></label>
+                        <label>Team <select id="qa-filter-team" onchange="qaRenderReport()"><option value="">All teams</option><option value="BB">Berbice</option><option value="PR">Providence</option><option value="RM">Remote (GTM)</option></select></label>
                         <label>Outcome <select id="qa-filter-outcome" onchange="qaRenderReport()"><option value="">All outcomes</option><option>Valid</option><option>Invalid</option><option>Pending</option></select></label>
                         <label>Reason <select id="qa-filter-reason" onchange="qaRenderReport()"><option value="">All reasons</option><option>Under $200k revenue</option><option>Trucking</option><option>Attorney / Legal</option><option>No qualified call</option><option>Unqualified business</option><option>DNC / Removal Request</option><option>Prank / Not Serious</option><option>Partner Call</option><option>Other</option><option>Unclear audio</option><option>Unclear / Incomplete Record</option></select></label>
                         <label>Issue source <select id="qa-filter-source" onchange="qaRenderReport()"><option value="">All sources</option><option>Agent</option><option>Loan Specialist</option><option>Both</option><option>Lead data</option><option>Process or system</option><option>Caller or partner</option><option>Unclear</option></select></label>
@@ -319,7 +319,7 @@
                 <button onclick="tbFilterTeam('all')" id="tb-filter-all" class="tb-filter active bg-cyan-500/20 px-4 py-2 rounded-xl text-[11px] font-black text-cyan-400 border border-cyan-500/30">All Teams</button>
                 <button onclick="tbFilterTeam('BB')" id="tb-filter-bb" class="tb-filter px-4 py-2 rounded-xl text-[11px] font-black text-slate-400 border border-white/10">🏠 Berbice</button>
                 <button onclick="tbFilterTeam('PR')" id="tb-filter-pr" class="tb-filter px-4 py-2 rounded-xl text-[11px] font-black text-slate-400 border border-white/10">🐆 Providence</button>
-                <button onclick="tbFilterTeam('RM')" id="tb-filter-rm" class="tb-filter px-4 py-2 rounded-xl text-[11px] font-black text-slate-400 border border-white/10">🌐 Remote</button>
+                <button onclick="tbFilterTeam('RM')" id="tb-filter-rm" class="tb-filter px-4 py-2 rounded-xl text-[11px] font-black text-slate-400 border border-white/10">🌐 Remote (GTM)</button>
             </div>
             <div class="glass rounded-2xl overflow-hidden border border-white/5">
                 <div class="overflow-x-auto">
@@ -372,7 +372,7 @@
                 <option value="ALL">All Teams</option>
                 <option value="BB">Berbice (BB)</option>
                 <option value="PR">Providence (PR)</option>
-                <option value="RM">Remote (RM)</option>
+                <option value="RM">Remote (GTM)</option>
             </select>
         </div>
     </div>
@@ -430,7 +430,7 @@
                                     class="w-full bg-black/40 border border-white/10 rounded-2xl py-3 px-4 text-white text-sm focus:border-blue-500 outline-none transition-all font-bold uppercase tracking-widest appearance-none">
                                 <option value="BB">Berbice (BB)</option>
                                 <option value="PR">Providence (PR)</option>
-                                <option value="RM">Remote (RM)</option>
+                                <option value="RM">Remote (GTM)</option>
                             </select>
                         </div>
 
@@ -604,7 +604,7 @@
             <button onclick="filterAttTeam('ALL')" id="att-t-all" class="att-team-btn active">All Teams</button>
             <button onclick="filterAttTeam('BB')" id="att-t-bb" class="att-team-btn">Berbice</button>
             <button onclick="filterAttTeam('PR')" id="att-t-pr" class="att-team-btn">Providence</button>
-            <button onclick="filterAttTeam('RM')" id="att-t-rm" class="att-team-btn">Remote</button>
+            <button onclick="filterAttTeam('RM')" id="att-t-rm" class="att-team-btn">Remote (GTM)</button>
         </div>
         <div id="att-view-daily" class="att-view-content">
             <div class="flex flex-wrap gap-4 mb-4 text-sm items-center justify-between">
@@ -1249,6 +1249,7 @@ async function loadTargetBoard() {
             const agentId = agent.userId;
             const agentName = agent.fullName || agent.name || 'Unknown';
             const team = agent.team || 'PR';
+            const teamDisplay = team === 'RM' ? 'GTM' : team;
             const leads = agentLeads.get(agentId) || 0;
             
             let lowGoal = goals[agentId]?.low;
@@ -1273,7 +1274,7 @@ async function loadTargetBoard() {
             const teamIcon = team === 'BB' ? '🏠' : (team === 'PR' ? '🐆' : '🌐');
             const teamColor = team === 'BB' ? 'text-blue-400' : (team === 'PR' ? 'text-purple-400' : 'text-cyan-400');
             
-            tableRows.push(`<tr class="border-b border-white/5 hover:bg-white/5 transition tb-row" data-team="${team}"><td class="p-3 text-slate-500 font-black">${rank++}</td><td class="p-3"><div class="font-black text-white text-sm uppercase tracking-tight">${escapeHtml(agentName)}</div></td><td class="p-3"><span class="${teamColor} font-black text-xs">${teamIcon} ${team}</span></td><td class="p-3 text-center"><span class="text-white font-black">${lowGoal}</span></td><td class="p-3 text-center"><span class="text-white font-black">${highGoal}</span></td><td class="p-3 text-center"><span class="text-2xl font-black text-cyan-400">${leads}</span></td><td class="p-3"><div class="w-full bg-white/10 rounded-full h-2"><div class="bg-green-500 h-2 rounded-full" style="width: ${lowProgress}%"></div><div class="text-[9px] text-slate-500 text-center mt-1">${lowProgress}%</div></div></td><td class="p-3"><div class="w-full bg-white/10 rounded-full h-2"><div class="bg-cyan-500 h-2 rounded-full" style="width: ${highProgress}%"></div><div class="text-[9px] text-slate-500 text-center mt-1">${highProgress}%</div></div></td><td class="p-3 text-center"><span class="px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest ${statusColor}">${status}</span></td></tr>`);
+            tableRows.push(`<tr class="border-b border-white/5 hover:bg-white/5 transition tb-row" data-team="${team}"><td class="p-3 text-slate-500 font-black">${rank++}</td><td class="p-3"><div class="font-black text-white text-sm uppercase tracking-tight">${escapeHtml(agentName)}</div></td><td class="p-3"><span class="${teamColor} font-black text-xs">${teamIcon} ${teamDisplay}</span></td><td class="p-3 text-center"><span class="text-white font-black">${lowGoal}</span></td><td class="p-3 text-center"><span class="text-white font-black">${highGoal}</span></td><td class="p-3 text-center"><span class="text-2xl font-black text-cyan-400">${leads}</span></td><td class="p-3"><div class="w-full bg-white/10 rounded-full h-2"><div class="bg-green-500 h-2 rounded-full" style="width: ${lowProgress}%"></div><div class="text-[9px] text-slate-500 text-center mt-1">${lowProgress}%</div></div></td><td class="p-3"><div class="w-full bg-white/10 rounded-full h-2"><div class="bg-cyan-500 h-2 rounded-full" style="width: ${highProgress}%"></div><div class="text-[9px] text-slate-500 text-center mt-1">${highProgress}%</div></div></td><td class="p-3 text-center"><span class="px-2 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest ${statusColor}">${status}</span></td></tr>`);
         }
         
         localStorage.setItem('biz_agent_goals', JSON.stringify(goals));

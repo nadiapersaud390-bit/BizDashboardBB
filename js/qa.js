@@ -65,7 +65,7 @@
         const v = String(value || '').trim().toUpperCase();
         if (v === 'BB' || v.indexOf('BERB') >= 0) return 'BB';
         if (v === 'PR' || v.indexOf('PROV') >= 0) return 'PR';
-        if (v === 'RM' || v.indexOf('REMOTE') >= 0) return 'RM';
+        if (v === 'RM' || v === 'GTM' || v.indexOf('REMOTE') >= 0) return 'RM';
         return '';
     }
 

@@ -99,7 +99,7 @@ window.applyAdminHubPermissions = function() {
 window.ensureAgentProfileModal = async function() {
     if (document.getElementById('ap-modal-overlay')) return true;
     try {
-        const html = await fetch('tabs/agentprofiles.html?v=9').then(r => r.ok ? r.text() : Promise.reject(new Error('Profile template unavailable')));
+        const html = await fetch('tabs/agentprofiles.html?v=10').then(r => r.ok ? r.text() : Promise.reject(new Error('Profile template unavailable')));
         const doc = new DOMParser().parseFromString(html, 'text/html');
         const modal = doc.getElementById('ap-modal-overlay') || doc.getElementById('ap-modal');
         if (modal) {
@@ -398,7 +398,7 @@ window.loadTargetBoard = async function() {
                     <tr class="border-b border-white/5">
                         <td class="p-3 text-slate-500">${idx + 1}</td>
                         <td class="p-3 font-bold text-white">${escapeHtml(agent.fullName || agent.name)}</td>
-                        <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-black ${teamClass}">${agent.team || 'PR'}</span></td>
+                        <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-black ${teamClass}">${agent.team === 'RM' ? 'GTM' : agent.team || 'PR'}</span></td>
                         <td class="p-3 text-center text-slate-500">—</td>
                         <td class="p-3 text-center text-slate-500">—</td>
                         <td class="p-3 text-center text-cyan-400 font-bold">${actual}</td>
@@ -429,7 +429,7 @@ window.loadTargetBoard = async function() {
                 <tr class="border-b border-white/5 hover:bg-white/5 transition">
                     <td class="p-3 text-slate-500">${idx + 1}</td>
                     <td class="p-3 font-bold text-white">${escapeHtml(agent.fullName || agent.name)}</td>
-                    <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-black ${teamClass}">${agent.team || 'PR'}</span></td>
+                    <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-black ${teamClass}">${agent.team === 'RM' ? 'GTM' : agent.team || 'PR'}</span></td>
                     <td class="p-3 text-center font-bold text-green-400">${goal.low}</td>
                     <td class="p-3 text-center font-bold text-cyan-400">${goal.high}</td>
                     <td class="p-3 text-center text-cyan-400 font-bold text-lg">${actual}</td>
@@ -670,6 +670,7 @@ function ahInitZeroPerfLazy() {
 
         function renderRow(p, xfers, hasUpload, isWeekly) {
             const team = p.team || 'PR';
+            const teamLabel = team === 'RM' ? 'GTM' : team;
             const hasXfer = xfers > 0;
             const dotColor = hasXfer ? 'bg-green-500 shadow-[0_0_5px_rgba(34,197,94,0.5)]' : 'bg-slate-700';
             const xferColor = hasXfer ? 'text-cyan-400' : (isWeekly ? 'text-orange-400' : 'text-red-400');
@@ -684,7 +685,7 @@ function ahInitZeroPerfLazy() {
                         <div class="w-2 h-2 rounded-full ${dotColor}"></div>
                         <div>
                             <div class="text-[12px] font-black text-white uppercase tracking-tight">${(p.name || p.fullName || 'Unknown').toUpperCase()}</div>
-                            <div class="text-[8px] text-slate-500 font-bold uppercase tracking-widest">${p.ytelId || p.userId || '----'} | ${team}</div>
+                            <div class="text-[8px] text-slate-500 font-bold uppercase tracking-widest">${p.ytelId || p.userId || '----'} | ${teamLabel}</div>
                         </div>
                     </div>
                     <div class="text-right">
@@ -1016,7 +1017,7 @@ async function loadWeeklyDataForWeek(weekKey) {
 
         const finalId = (rosterEntry && rosterEntry.id) || cleanId;
         const finalName = (rosterEntry && rosterEntry.displayName) || name || rawName || '';
-        const finalTeam = (rosterEntry && rosterEntry.team) || reportTeam;
+        const finalTeam = rosterEntry && rosterEntry.team ? normalizeTeam(rosterEntry.team, rosterEntry.displayName) : reportTeam;
         const key = finalId ? `id:${finalId}` : `name:${nameKey}`;
         return { key, id: finalId, name: finalName, team: finalTeam };
     }
@@ -1109,7 +1110,7 @@ function renderWeeklyTeamRankings(teamTotals) {
     const teams = [
         { name: 'Providence', code: 'PR', xfers: teamTotals.PR || 0, color: 'purple-500' },
         { name: 'Berbice', code: 'BB', xfers: teamTotals.BB || 0, color: 'blue-500' },
-        { name: 'Remote', code: 'RM', xfers: teamTotals.RM || 0, color: 'cyan-400' }
+        { name: 'Remote', code: 'GTM', xfers: teamTotals.RM || 0, color: 'cyan-400' }
     ].sort((a, b) => b.xfers - a.xfers);
     
     const max = teams[0].xfers || 1;
@@ -1151,7 +1152,7 @@ function renderWeeklyTopAgents(topAgents) {
                 <div class="w-8 h-8 rounded-xl bg-black/40 flex items-center justify-center font-black text-[10px] text-slate-500 group-hover:text-white transition">${i+1}</div>
                 <div class="flex-1 overflow-hidden">
                     <div class="text-[11px] font-black text-white uppercase truncate">${a.name}</div>
-                    <div class="text-[7px] text-${color} font-bold uppercase tracking-widest">${a.team}</div>
+            <div class="text-[7px] text-${color} font-bold uppercase tracking-widest">${a.team === 'RM' ? 'GTM' : a.team}</div>
                 </div>
                 <div class="text-right">
                     <div class="text-[12px] font-black text-white italic">${a.transfers}</div>
@@ -1181,7 +1182,7 @@ function renderAllAgentsWeeklyTable(allAgents) {
         <div class="space-y-6">
             ${renderTeamTable('🦁 Berbice (BB)', bbAgents, 'blue-500')}
             ${renderTeamTable('🐆 Providence (PR)', prAgents, 'purple-500')}
-            ${renderTeamTable('🌐 Remote (RM)', rmAgents, 'cyan-400')}
+            ${renderTeamTable('🌐 Remote (GTM)', rmAgents, 'cyan-400')}
             ${otherAgents.length > 0 ? renderTeamTable('📌 Other Teams', otherAgents, 'slate-500') : ''}
         </div>
     `;
@@ -1216,7 +1217,7 @@ function renderTeamTable(title, agents, colorClass) {
                                 <td class="p-3 text-slate-400 font-mono">${escapeHtml(agent.id || '—')}</td>
                                 <td class="p-3 font-bold text-white uppercase">${escapeHtml(agent.name)}</td>
                                 <td class="p-3 text-center">
-                                    <span class="px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-widest bg-${colorClass}/10 text-${colorClass} border border-${colorClass}/20">${agent.team}</span>
+                                    <span class="px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-widest bg-${colorClass}/10 text-${colorClass} border border-${colorClass}/20">${agent.team === 'RM' ? 'GTM' : agent.team}</span>
                                 </td>
                                 <td class="p-3 text-right">
                                     <span class="text-lg font-black text-${colorClass} italic">${agent.transfers}</span>
@@ -2135,7 +2136,7 @@ async function renderDailyAttendance() {
                 </button>
             </td>
             <td class="py-3">
-                <span class="px-2 py-1 rounded bg-${colorClass}/10 text-${colorClass} text-[8px] font-black uppercase tracking-widest border border-${colorClass}/20">${team}</span>
+                <span class="px-2 py-1 rounded bg-${colorClass}/10 text-${colorClass} text-[8px] font-black uppercase tracking-widest border border-${colorClass}/20">${getTeamMeta(team).label}</span>
             </td>
             <td class="py-3">
                 <span class="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest ${statusClass}">
@@ -2377,7 +2378,7 @@ window.ahLoadMonthlyMatrix = async function() {
     }
 
     const monthLabel = new Date(year, month - 1, 1, 12).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    const teamLabel = ahAttFilterTeam === 'ALL' ? 'All Teams' : ahAttFilterTeam === 'BB' ? 'Berbice' : ahAttFilterTeam === 'PR' ? 'Providence' : 'Remote';
+    const teamLabel = ahAttFilterTeam === 'ALL' ? 'All Teams' : ahAttFilterTeam === 'BB' ? 'Berbice' : ahAttFilterTeam === 'PR' ? 'Providence' : 'Remote (GTM)';
 
     let html = `<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -2498,7 +2499,7 @@ async function ahLoadWeeklyMatrix(team) {
     const rangeLabel = first && last
         ? `${first.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${last.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
         : `${days[0]} – ${days[4]}`;
-    const teamLabel = team === 'ALL' ? 'All Teams' : team === 'BB' ? 'Berbice' : team === 'PR' ? 'Providence' : 'Remote';
+    const teamLabel = team === 'ALL' ? 'All Teams' : team === 'BB' ? 'Berbice' : team === 'PR' ? 'Providence' : 'Remote (GTM)';
 
     let html = `<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -2681,7 +2682,7 @@ function handleLiveStateUpdate(state) {
                     <div class="flex-1 overflow-hidden">
                         <div class="text-[9px] font-black text-white truncate uppercase">${a.name}</div>
                         <div class="flex justify-between items-center mt-0.5">
-                            <div class="text-[7px] font-bold text-${colorClass} uppercase tracking-tighter">${team}</div>
+                            <div class="text-[7px] font-bold text-${colorClass} uppercase tracking-tighter">${getTeamMeta(team).label}</div>
                             <div class="text-[7px] font-black text-cyan-400 italic">${a.dailyLeads}</div>
                         </div>
                     </div>
@@ -2698,7 +2699,7 @@ function handleLiveStateUpdate(state) {
                     <div class="flex-1 overflow-hidden">
                         <div class="text-[9px] font-black text-slate-400 truncate uppercase">${a.name || 'Unknown Agent'}</div>
                         <div class="flex justify-between items-center mt-0.5">
-                            <div class="text-[7px] font-bold text-slate-600 uppercase tracking-tighter">${team}</div>
+                            <div class="text-[7px] font-bold text-slate-600 uppercase tracking-tighter">${getTeamMeta(team).label}</div>
                             <div class="text-[7px] font-black text-slate-800 uppercase tracking-widest">${a.dailyLeads}</div>
                         </div>
                     </div>
@@ -2750,7 +2751,7 @@ window.ahShowTeamBreakdown = function(team) {
         return;
     }
 
-    const teamNames = { BB: 'Berbice', PR: 'Providence', RM: 'Remote' };
+    const teamNames = { BB: 'Berbice', PR: 'Providence', RM: 'Remote (GTM)' };
     const teamIcons = { BB: '🦁', PR: '🐆', RM: '🌐' };
     const colorClass = ahTeamColors[team] || 'slate-500';
 
@@ -3460,7 +3461,7 @@ window.ahToolsLoadPerformance = function() {
                     const rawName = a.rawName || name;
                     // Skip PH training accounts
                     if (/^PH(?![A-Za-z])/i.test(rawName)) return;
-                    const teamLabel = a.team || '—';
+                    const teamLabel = a.team === 'RM' ? 'GTM' : (a.team || '—');
                     if (!matrix[name]) {
                         matrix[name] = { team: teamLabel, Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, total: 0 };
                     }

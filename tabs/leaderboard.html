@@ -299,9 +299,9 @@
             <div class="text-[9px] md:text-xs font-black text-blue-500 uppercase mb-2 leading-tight tracking-widest">Floor Total</div>
             <div id="floor-total" class="text-2xl md:text-5xl font-black text-white" style="font-style:italic;">0</div>
         </div>
-        <!-- PR / BB / RM -->
+        <!-- PR / BB / GTM -->
         <div class="prbb-card p-3 md:p-6 rounded-2xl text-center">
-            <div class="text-[9px] md:text-xs font-black text-purple-400 uppercase mb-2 leading-tight tracking-widest">PR / BB / RM</div>
+            <div class="text-[9px] md:text-xs font-black text-purple-400 uppercase mb-2 leading-tight tracking-widest">PR / BB / GTM</div>
             <div class="flex items-center justify-center gap-2">
                 <div class="flex-1 flex flex-col items-center team-slot" onclick="openTeamPopup('PR')" title="View Providence agents" style="cursor:pointer;transition:opacity 0.15s;" onmouseenter="this.style.opacity='0.7'" onmouseleave="this.style.opacity='1'">
                     <div class="text-[7px] font-black text-slate-500 uppercase tracking-wider mb-1">Prov</div>
@@ -385,7 +385,7 @@ window.openTeamPopup = function(teamCode) {
     const teamMeta = {
         PR: { name: 'Providence', label: 'PROV TEAM BREAKDOWN', color: '#a78bfa' },
         BB: { name: 'Berbice',    label: 'BERB TEAM BREAKDOWN', color: '#c084fc' },
-        RM: { name: 'Remote',     label: 'REMOTE TEAM BREAKDOWN', color: '#38bdf8' }
+        RM: { name: 'Remote (GTM)', label: 'REMOTE TEAM BREAKDOWN', color: '#38bdf8' }
     };
     const meta = teamMeta[teamCode] || { name: teamCode, label: teamCode, color: '#fff' };
 

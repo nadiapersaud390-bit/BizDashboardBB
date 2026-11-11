@@ -485,7 +485,7 @@ function calculateWeeklyCumulativeTotals() {
     const weeklyTotals = {};
 
     // Start with every current, displayable roster agent at zero. This also makes
-    // the roster the authoritative source for the person's current PR/BB/RM team.
+    // the roster the authoritative source for the person's current PR/BB/GTM team.
     (Array.isArray(fullRoster) ? fullRoster : []).forEach(rosterAgent => {
         if (!rosterAgent || rosterAgent.hiddenFromDisplay) return;
 
@@ -1183,7 +1183,7 @@ function render() {
             const teamLabel = {
                 'PR': 'PROV',
                 'BB': 'BERB',
-                'RM': 'RM'
+                'RM': 'GTM'
             }[String(agent.team || '').toUpperCase()] || 'PROV';
 
             const teamBadge = `<span class="lb-team-badge ${teamBadgeClass}">${teamLabel}</span>`;

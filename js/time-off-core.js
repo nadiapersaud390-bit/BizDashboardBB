@@ -2,11 +2,11 @@
   'use strict';
   const TYPES = { dayoff: 'Day off', late: 'Late arrival', early: 'Early departure', appointment: 'Appointment', other: 'Other request' };
   const STATUSES = { Requested: 'Pending approval', Approved: 'Approved', Declined: 'Declined', Cancelled: 'Cancelled' };
-  const TEAM_NAMES = { BB: 'Berbice', PR: 'Providence', RM: 'Remote' };
+  const TEAM_NAMES = { BB: 'Berbice', PR: 'Providence', RM: 'Remote (GTM)' };
   const TEAM_ACCESS_PATH = 'settings/timeOffTeamAccess';
   const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
   const safeKey = s => !!s && !/[.#$\[\]\/\u0000-\u001f\u007f]/.test(String(s));
-  const team = t => ({ BERBICE: 'BB', BERB: 'BB', GYB: 'BB', PROVIDENCE: 'PR', PROV: 'PR', GYP: 'PR', REMOTE: 'RM' })[String(t || '').trim().toUpperCase()] || String(t || '').trim().toUpperCase();
+  const team = t => ({ BERBICE: 'BB', BERB: 'BB', GYB: 'BB', PROVIDENCE: 'PR', PROV: 'PR', GYP: 'PR', REMOTE: 'RM', GTM: 'RM' })[String(t || '').trim().toUpperCase()] || String(t || '').trim().toUpperCase();
   function teamAccess(record) {
     const map = record?.teams;
     const valid = record == null || (typeof record === 'object' && !Array.isArray(record) && map && typeof map === 'object' && !Array.isArray(map));

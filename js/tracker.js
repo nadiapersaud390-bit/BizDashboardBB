@@ -394,7 +394,8 @@ function _trackerRenderAgentList() {
         const active = trackerSelectedAgentId === agent.id ? ' active' : '';
         const encodedId = encodeURIComponent(agent.id);
         const latestText = totals.latest ? _trackerFormatDateTime(totals.latest) : 'No leads yet';
-        const team = agent.team ? `<span class="text-[8px] font-black uppercase tracking-wider text-cyan-400 bg-cyan-500/10 border border-cyan-500/15 rounded px-1.5 py-0.5">${_trackerEscape(agent.team)}</span>` : '';
+        const teamLabel = agent.team === 'RM' ? 'GTM' : agent.team;
+        const team = teamLabel ? `<span class="text-[8px] font-black uppercase tracking-wider text-cyan-400 bg-cyan-500/10 border border-cyan-500/15 rounded px-1.5 py-0.5">${_trackerEscape(teamLabel)}</span>` : '';
 
         return `<button type="button" class="tracker-agent-card${active}" onclick="window.trackerSelectAgent('${encodedId}')">
             <div class="flex items-start justify-between gap-3">
@@ -436,7 +437,8 @@ function _trackerRenderViewingBanner() {
     const nameEl = document.getElementById('tracker-viewing-name');
     const statsEl = document.getElementById('tracker-viewing-stats');
 
-    if (nameEl) nameEl.textContent = `${agent.name} · ID ${agent.id}${agent.team ? ` · ${agent.team}` : ''}`;
+    const teamLabel = agent.team === 'RM' ? 'GTM' : agent.team;
+    if (nameEl) nameEl.textContent = `${agent.name} · ID ${agent.id}${teamLabel ? ` · ${teamLabel}` : ''}`;
     if (statsEl) statsEl.textContent = `${totals.leads} total leads · ${totals.good} good · ${totals.weeks} weeks`;
     if (banner) banner.classList.remove('hidden');
 

@@ -597,7 +597,7 @@ async function handleFileUpload(file) {
         if (teamIdx >= 0 && values[teamIdx] && values[teamIdx].trim()) {
             const teamVal = values[teamIdx].trim().toUpperCase();
             if (teamVal === 'BB' || teamVal === 'BERB' || teamVal === 'BERBICE') team = 'BB';
-            else if (teamVal === 'RM' || teamVal === 'REMOTE') team = 'RM';
+            else if (teamVal === 'RM' || teamVal === 'GTM' || teamVal === 'REMOTE') team = 'RM';
             else if (teamVal === 'PR' || teamVal === 'PROV' || teamVal === 'PROVIDENCE') team = 'PR';
         }
         
