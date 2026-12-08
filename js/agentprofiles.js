@@ -532,9 +532,9 @@ window.apOpenModal = async function(mode = 'add', userId = null, sourceProfile =
                     if (goals && goals.low) {
                         if (goalLow) goalLow.value = goals.low;
                         if (goalHigh) goalHigh.value = goals.high;
-                        if (goalsBadge) goalsBadge.textContent = `Daily · Low: ${goals.low}  High: ${goals.high}`;
+                        if (goalsBadge) goalsBadge.textContent = `Today · Low: ${goals.low}  High: ${goals.high}`;
                     } else {
-                        if (goalsBadge) goalsBadge.textContent = 'No daily goal set';
+                        if (goalsBadge) goalsBadge.textContent = 'No goal set today';
                     }
                 });
             }

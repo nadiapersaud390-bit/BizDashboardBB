@@ -129,10 +129,6 @@
         return `agent_goals/${STATE.agentKey}/${STATE.date}`;
     }
 
-    function goalSettingsPath() {
-        return `agent_goal_settings/${STATE.agentKey}`;
-    }
-
     function dateISOInGuyana(value) {
         if (value === undefined || value === null) return '';
         const raw = String(value).trim();
@@ -181,80 +177,6 @@
         }
 
         return state.pushedAt ? dateISOInGuyana(state.pushedAt) === targetDate : false;
-    }
-
-    function buildDailyGoalRecord(source, existing = null) {
-        const normalized = normalizeGoals(source);
-        if (!normalized) return null;
-        const now = Date.now();
-        return {
-            agentId: STATE.agentId || normalized.agentId || '',
-            agentName: STATE.profile?.name || STATE.profile?.fullName || normalized.agentName || '',
-            ytelName: STATE.profile?.ytelName || normalized.ytelName || '',
-            team: STATE.profile?.team || normalized.team || 'PR',
-            date: STATE.date,
-            low: normalized.low,
-            high: normalized.high,
-            hitLow: Boolean(existing?.hitLow),
-            hitHigh: Boolean(existing?.hitHigh),
-            setByAdmin: Boolean(source.setByAdmin),
-            setByAgent: Boolean(source.setByAgent),
-            lastSetBy: source.lastSetBy || (source.setByAdmin ? 'admin' : 'agent'),
-            cadence: 'daily',
-            progressResetsDaily: true,
-            createdAt: existing?.createdAt || now,
-            updatedAt: now
-        };
-    }
-
-    function buildDailyGoalSettings(source) {
-        const normalized = normalizeGoals(source);
-        if (!normalized) return null;
-        return {
-            agentId: STATE.agentId || normalized.agentId || '',
-            low: normalized.low,
-            high: normalized.high,
-            setByAdmin: Boolean(source.setByAdmin),
-            setByAgent: Boolean(source.setByAgent),
-            lastSetBy: source.lastSetBy || (source.setByAdmin ? 'admin' : 'agent'),
-            cadence: 'daily',
-            active: true,
-            progressResetsDaily: true,
-            updatedAt: Date.now()
-        };
-    }
-
-    async function ensureDailyGoalRecord() {
-        if (!firebaseReady() || !ensureStateFromSession()) return null;
-
-        const [daySnapshot, settingsSnapshot] = await Promise.all([
-            window.rtdbGet(window.rtdbRef(goalPath())),
-            window.rtdbGet(window.rtdbRef(goalSettingsPath()))
-        ]);
-
-        const dayGoal = normalizeGoals(daySnapshot?.val?.());
-        const settingsRaw = settingsSnapshot?.val?.();
-        const settingsGoal = normalizeGoals(settingsRaw);
-
-        // Migrate an existing dated goal into the new recurring daily settings.
-        if (dayGoal && !settingsGoal) {
-            const migratedSettings = buildDailyGoalSettings(dayGoal);
-            if (migratedSettings) {
-                await window.rtdbSet(window.rtdbRef(goalSettingsPath()), migratedSettings);
-            }
-            return dayGoal;
-        }
-
-        if (!settingsGoal) return dayGoal;
-
-        const valuesChanged = !dayGoal || dayGoal.low !== settingsGoal.low || dayGoal.high !== settingsGoal.high ||
-            Boolean(dayGoal.setByAdmin) !== Boolean(settingsRaw?.setByAdmin);
-        if (!valuesChanged) return dayGoal;
-
-        const dailyRecord = buildDailyGoalRecord(settingsRaw, dayGoal);
-        if (!dailyRecord) return dayGoal;
-        await window.rtdbSet(window.rtdbRef(goalPath()), dailyRecord);
-        return dailyRecord;
     }
 
     function ensureStateFromSession() {
@@ -393,11 +315,8 @@
                 .catch(handleGoalReadError);
         };
 
-        // Create today's fresh record from the recurring daily target before
-        // subscribing. Each date has independent hit flags and starts at zero.
-        ensureDailyGoalRecord()
-            .catch(error => console.warn('[Goals] Could not prepare daily goal record:', error))
-            .finally(attachListener);
+        // Only today's record counts. Yesterday's settings never create a new target.
+        attachListener();
     }
 
     function handleGoalSnapshot(snapshot) {
@@ -481,7 +400,7 @@
 
                 <div class="biz-goal-dialog-body">
                     <div class="biz-goal-date" id="biz-goal-date"></div>
-                    <p class="biz-goal-intro">Set or confirm your own daily low and high targets. Any existing target is prefilled and you may edit it.</p>
+                    <p class="biz-goal-intro">Set your low and high targets for today. Set new targets each day.</p>
 
                     <div class="biz-goal-input-grid">
                         <label class="biz-goal-field biz-goal-field-low">
@@ -648,11 +567,7 @@
 
         try {
             await waitForFirebase(18, 220);
-            const settings = buildDailyGoalSettings(payload);
-            await Promise.all([
-                window.rtdbSet(window.rtdbRef(goalPath()), payload),
-                settings ? window.rtdbSet(window.rtdbRef(goalSettingsPath()), settings) : Promise.resolve()
-            ]);
+            await window.rtdbSet(window.rtdbRef(`agent_goals/${safeFirebaseKey(payload.agentId)}/${payload.date}`), payload);
             clearPendingSync();
             closeGoalPopup();
             showGoalToast('Goals saved and synced.', 'success');
@@ -692,11 +607,7 @@
         const pending = readPendingSync();
         if (!pending) return;
         try {
-            const settings = buildDailyGoalSettings(pending);
-            await Promise.all([
-                window.rtdbSet(window.rtdbRef(goalPath()), pending),
-                settings ? window.rtdbSet(window.rtdbRef(goalSettingsPath()), settings) : Promise.resolve()
-            ]);
+            await window.rtdbSet(window.rtdbRef(`agent_goals/${safeFirebaseKey(pending.agentId)}/${pending.date}`), pending);
             clearPendingSync();
         } catch (error) {
             console.warn('[Goals] Pending goal sync failed:', error);
@@ -1468,7 +1379,7 @@
         document.head.appendChild(style);
     }
 
-    // Admin helper: set a recurring daily goal for a specific agent.
+    // Admin adjustments apply only to the current Guyana calendar day.
     async function adminSetAgentGoals(agentId, low, high) {
         const parsedLow = Number.parseInt(low, 10);
         const parsedHigh = Number.parseInt(high, 10);
@@ -1476,44 +1387,17 @@
             return { success: false, error: 'Invalid goal values' };
         }
         if (!firebaseReady()) return { success: false, error: 'Database not ready' };
-
         const date = getGuyanaDateISO();
         const key = safeFirebaseKey(agentId);
         const now = Date.now();
-        const settings = {
-            agentId: String(agentId || ''),
-            low: parsedLow,
-            high: parsedHigh,
-            setByAdmin: true,
-            setByAgent: false,
-            lastSetBy: 'admin',
-            cadence: 'daily',
-            active: true,
-            progressResetsDaily: true,
-            updatedAt: now
-        };
         const todayRecord = {
-            agentId: String(agentId || ''),
-            date,
-            low: parsedLow,
-            high: parsedHigh,
-            hitLow: false,
-            hitHigh: false,
-            setByAdmin: true,
-            setByAgent: false,
-            lastSetBy: 'admin',
-            cadence: 'daily',
-            progressResetsDaily: true,
-            createdAt: now,
-            updatedAt: now
+            agentId: String(agentId || ''), date, low: parsedLow, high: parsedHigh,
+            hitLow: false, hitHigh: false, setByAdmin: true, setByAgent: false,
+            lastSetBy: 'admin', cadence: 'single-day', createdAt: now, updatedAt: now
         };
-
         try {
-            await Promise.all([
-                window.rtdbSet(window.rtdbRef(`agent_goal_settings/${key}`), settings),
-                window.rtdbSet(window.rtdbRef(`agent_goals/${key}/${date}`), todayRecord)
-            ]);
-            return { success: true, cadence: 'daily' };
+            await window.rtdbSet(window.rtdbRef(`agent_goals/${key}/${date}`), todayRecord);
+            return { success: true, cadence: 'single-day' };
         } catch (error) {
             return { success: false, error: error.message };
         }
@@ -1524,29 +1408,8 @@
         const date = getGuyanaDateISO();
         const key = safeFirebaseKey(agentId);
         try {
-            const [settingsSnapshot, todaySnapshot] = await Promise.all([
-                window.rtdbGet(window.rtdbRef(`agent_goal_settings/${key}`)),
-                window.rtdbGet(window.rtdbRef(`agent_goals/${key}/${date}`))
-            ]);
-            const settings = normalizeGoals(settingsSnapshot.val());
-            if (settings) return { ...settings, cadence: 'daily', progressResetsDaily: true };
-
-            const today = normalizeGoals(todaySnapshot.val());
-            if (today) {
-                // Legacy migration: make an existing target repeat every day.
-                await window.rtdbSet(window.rtdbRef(`agent_goal_settings/${key}`), {
-                    agentId: String(agentId || ''),
-                    low: today.low,
-                    high: today.high,
-                    setByAdmin: Boolean(today.setByAdmin),
-                    cadence: 'daily',
-                    active: true,
-                    progressResetsDaily: true,
-                    updatedAt: Date.now()
-                });
-                return { ...today, cadence: 'daily', progressResetsDaily: true };
-            }
-            return null;
+            const snapshot = await window.rtdbGet(window.rtdbRef(`agent_goals/${key}/${date}`));
+            return normalizeGoals(snapshot.val());
         } catch (_) {
             return null;
         }

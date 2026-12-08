@@ -99,7 +99,7 @@ window.applyAdminHubPermissions = function() {
 window.ensureAgentProfileModal = async function() {
     if (document.getElementById('ap-modal-overlay')) return true;
     try {
-        const html = await fetch('tabs/agentprofiles.html?v=10').then(r => r.ok ? r.text() : Promise.reject(new Error('Profile template unavailable')));
+        const html = await fetch('tabs/agentprofiles.html?v=11').then(r => r.ok ? r.text() : Promise.reject(new Error('Profile template unavailable')));
         const doc = new DOMParser().parseFromString(html, 'text/html');
         const modal = doc.getElementById('ap-modal-overlay') || doc.getElementById('ap-modal');
         if (modal) {
@@ -301,94 +301,150 @@ if (!window.__adminHubRosterSyncListener) {
 
 // ========== TARGET BOARD FUNCTIONS ==========
 
-// Get today's date in ISO format (Guyana timezone)
+// Each target belongs to one Guyana calendar day and must be set again tomorrow.
 function getTodayISOGuyana() {
-    const now = new Date();
-    const guyanaTime = new Date(now.toLocaleString('en-US', { timeZone: 'America/Guyana' }));
-    return guyanaTime.toISOString().split('T')[0];
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Guyana', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
 }
 
 let tbCurrentTeam = 'all';
+let tbLoadGeneration = 0;
+let tbLiveListenerAttached = false;
+let tbLiveRefreshTimer = null;
+const tbGoalListeners = new Map();
+let tbRolloverTimer = null;
 
-// Load and render the Target Board
+function tbSafeKey(value) {
+    return String(value || '').trim().replace(/[.#$\[\]\/]/g, '_').replace(/\s+/g, '_');
+}
+function tbValidGoal(raw) {
+    if (!raw || typeof raw !== 'object' || raw.active === false) return null;
+    const low = Number(raw.low), high = Number(raw.high);
+    return Number.isInteger(low) && Number.isInteger(high) && low >= 1 && high >= low
+        ? { ...raw, low, high } : null;
+}
+function tbNormalizeName(value) {
+    return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function tbDateISO(value) {
+    if (value == null || value === '') return '';
+    const raw = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return '';
+    // Named date labels are calendar dates, not instants to shift into Guyana.
+    if (/^(?:[A-Za-z]+,?\s+)?[A-Za-z]+\s+\d{1,2},?\s+\d{4}$/.test(raw)) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+    }
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guyana', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(parsed);
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+}
+function tbLiveIsToday(state, today) {
+    if (!state) return false;
+    for (const value of [state.dateISO, state.reportDate, state.date, state.dateLabel]) {
+        if (value != null && String(value).trim()) return tbDateISO(value) === today;
+    }
+    return tbDateISO(state.pushedAt) === today;
+}
+function tbAgentActual(agent, stats) {
+    const ids = [agent.ytelId, agent.userId, agent.id, agent.agentId].filter(v => v != null && String(v).trim()).map(v => String(v).trim().toLowerCase());
+    const names = [agent.fullName, agent.name, agent.ytelName].map(tbNormalizeName).filter(Boolean);
+    const stat = stats.find(row => {
+        const rowIds = [row.ytelId, row.userId, row.id, row.agentId].filter(v => v != null && String(v).trim()).map(v => String(v).trim().toLowerCase());
+        return ids.some(id => rowIds.includes(id));
+    }) || stats.find(row => [row.name, row.fullName, row.agentName, row.ytelName].map(tbNormalizeName).some(name => name && names.includes(name)));
+    const actual = Number(stat?.dailyLeads ?? stat?.transfers ?? stat?.count ?? 0);
+    return Number.isFinite(actual) && actual >= 0 ? actual : 0;
+}
+async function tbReadAgentGoal(agent, today) {
+    // Agent login and profile editing can use different identifiers. Try the
+    // same priority as the agent widget, then the remaining roster identifiers.
+    const keys = [...new Set([agent.ytelId, agent.userId, agent.id, agent.fullName, agent.name].map(tbSafeKey).filter(Boolean))];
+    const snapshots = await Promise.all(keys.map(key =>
+        window.rtdbGet(window.rtdbRef(`agent_goals/${key}/${today}`))
+    ));
+    return snapshots.map(snapshot => tbValidGoal(snapshot.val())).find(Boolean) || null;
+}
+
+function tbQueueRefresh() {
+    const section = document.getElementById('ah-sect-targetboard');
+    if (!section || section.classList.contains('hidden')) return;
+    clearTimeout(tbLiveRefreshTimer);
+    tbLiveRefreshTimer = setTimeout(() => window.loadTargetBoard(), 150);
+}
+function tbWatchGoals(agents, today) {
+    if (typeof window.rtdbOnValue !== 'function') return;
+    const paths = new Set(agents.flatMap(agent => [agent.ytelId, agent.userId, agent.id, agent.fullName, agent.name]
+        .map(tbSafeKey).filter(Boolean).map(key => `agent_goals/${key}/${today}`)));
+    for (const [path, unsubscribe] of tbGoalListeners) {
+        if (!paths.has(path)) {
+            if (typeof unsubscribe === 'function') unsubscribe();
+            tbGoalListeners.delete(path);
+        }
+    }
+    for (const path of paths) {
+        if (tbGoalListeners.has(path)) continue;
+        const unsubscribe = window.rtdbOnValue(window.rtdbRef(path), () => {
+            tbQueueRefresh();
+        }, error => console.warn('[Target Board] Live target update unavailable:', error));
+        tbGoalListeners.set(path, unsubscribe);
+    }
+    if (!tbRolloverTimer) {
+        let observedDay = today;
+        tbRolloverTimer = setInterval(() => {
+            const day = getTodayISOGuyana();
+            if (day !== observedDay) { observedDay = day; tbQueueRefresh(); }
+        }, 30000);
+    }
+}
+
 window.loadTargetBoard = async function() {
     const tbody = document.getElementById('tb-table-body');
     if (!tbody) return;
-    
+    const generation = ++tbLoadGeneration;
     tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-slate-500"><i class="fas fa-spinner fa-spin mr-2"></i> Loading...</td></tr>';
-    
     const today = getTodayISOGuyana();
-    
-    // Update date display
     const dateEl = document.getElementById('tb-date');
-    if (dateEl) {
-        const guyanaDate = new Date();
-        dateEl.textContent = guyanaDate.toLocaleDateString('en-US', { 
-            weekday: 'short', 
-            month: 'short', 
-            day: 'numeric',
-            timeZone: 'America/Guyana'
-        });
-    }
-    
+    if (dateEl) dateEl.textContent = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Guyana' });
+
     try {
-        // Get all goals for today from Firestore
-        let goals = {};
-        if (typeof db !== 'undefined' && db) {
-            const goalsSnap = await db.collection('agent_goals').where('date', '==', today).get();
-            goalsSnap.forEach(doc => {
-                const data = doc.data();
-                goals[data.agentId] = data;
-            });
-        }
-        
-        // Get today's stats from live dashboard state
-        let todayStats = [];
-        if (window._asLastLiveState && window._asLastLiveState.agents) {
-            todayStats = window._asLastLiveState.agents;
-        }
-        
-        // Get roster from window.allAgentProfiles
-        const agents = window.allAgentProfiles || [];
-        
-        // Filter by team
-        let filteredAgents = agents;
-        if (tbCurrentTeam !== 'all') {
-            filteredAgents = agents.filter(a => a.team === tbCurrentTeam);
-        }
-        
-        if (filteredAgents.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-slate-500">No agents found</td></tr>';
-            return;
-        }
-        
-        // Calculate summary stats
-        let goalsSet = 0;
-        let hitLow = 0;
-        let hitHigh = 0;
-        
+        if (typeof window.rtdbGet !== 'function' || typeof window.rtdbRef !== 'function') throw new Error('Database is still connecting. Please refresh.');
+        const agents = typeof ahGetActiveRoster === 'function'
+            ? await ahGetActiveRoster()
+            : (window.allAgentProfiles || []).filter(a => a && !['inactive', 'quit', 'fired', 'deleted', 'archived'].includes(String(a.status || '').toLowerCase()));
+        const filteredAgents = tbCurrentTeam === 'all' ? agents : agents.filter(a => a.team === tbCurrentTeam);
+        const [liveSnapshot, goals] = await Promise.all([
+            window.rtdbGet(window.rtdbRef('live_dashboard_state')),
+            Promise.all(filteredAgents.map(agent => tbReadAgentGoal(agent, today)))
+        ]);
+        if (generation !== tbLoadGeneration) return;
+        const liveState = liveSnapshot.val();
+        const todayStats = tbLiveIsToday(liveState, today) && Array.isArray(liveState.agents) ? liveState.agents : [];
+        const boardData = new Map(filteredAgents.map((agent, i) => [agent, { goal: goals[i], actual: tbAgentActual(agent, todayStats) }]));
+        let goalsSet = 0, hitLow = 0, hitHigh = 0;
         filteredAgents.forEach(agent => {
-            const goal = goals[agent.userId || agent.ytelId];
-            if (goal) {
-                goalsSet++;
-                const stat = todayStats.find(s => s.ytelId === (agent.userId || agent.ytelId) || s.name === agent.name);
-                const actual = stat ? (stat.dailyLeads || 0) : 0;
-                if (actual >= goal.high || goal.hitHigh) hitHigh++;
-                else if (actual >= goal.low || goal.hitLow) hitLow++;
-            }
+            const { goal, actual } = boardData.get(agent);
+            if (!goal) return;
+            goalsSet++;
+            if (actual >= goal.high) hitHigh++;
+            else if (actual >= goal.low) hitLow++;
         });
-        
         document.getElementById('tb-goal-set').textContent = goalsSet;
         document.getElementById('tb-hit-low').textContent = hitLow;
         document.getElementById('tb-hit-high').textContent = hitHigh;
         document.getElementById('tb-no-goal').textContent = filteredAgents.length - goalsSet;
-        
+        if (!filteredAgents.length) {
+            tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-slate-500">No agents found</td></tr>';
+            return;
+        }
         // Render table rows
         let rows = '';
         filteredAgents.forEach((agent, idx) => {
-            const goal = goals[agent.userId || agent.ytelId];
-            const stat = todayStats.find(s => s.ytelId === (agent.userId || agent.ytelId) || s.name === agent.name);
-            const actual = stat ? (stat.dailyLeads || 0) : 0;
+            const { goal, actual } = boardData.get(agent);
             
             const teamClass = agent.team === 'BB' ? 'bg-blue-500/20 text-blue-400' : 
                              (agent.team === 'RM' ? 'bg-cyan-500/20 text-cyan-400' : 'bg-purple-500/20 text-purple-400');
@@ -414,10 +470,10 @@ window.loadTargetBoard = async function() {
             const highPct = Math.min(100, (actual / goal.high) * 100);
             let statusClass = '', statusText = '';
             
-            if (actual >= goal.high || goal.hitHigh) {
+            if (actual >= goal.high) {
                 statusClass = 'bg-cyan-500/20 text-cyan-400';
                 statusText = '🔥 High Hit!';
-            } else if (actual >= goal.low || goal.hitLow) {
+            } else if (actual >= goal.low) {
                 statusClass = 'bg-green-500/20 text-green-400';
                 statusText = '✅ Low Hit';
             } else {
@@ -451,10 +507,20 @@ window.loadTargetBoard = async function() {
         });
         
         tbody.innerHTML = rows;
-        
+        tbWatchGoals(filteredAgents, today);
     } catch (error) {
+        if (generation !== tbLoadGeneration) return;
         console.error('Target board error:', error);
-        tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-red-400">Failed to load target board</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-red-400">Failed to load targets. Please refresh and check the database connection.</td></tr>';
+    }
+
+    if (!tbLiveListenerAttached && typeof window.listenForLiveDashboardState === 'function') {
+        tbLiveListenerAttached = true;
+        let first = true;
+        window.listenForLiveDashboardState(() => {
+            if (first) { first = false; return; }
+            tbQueueRefresh();
+        });
     }
 };
 
