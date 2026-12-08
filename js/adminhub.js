@@ -329,6 +329,15 @@ function tbValidGoal(raw) {
 function tbNormalizeName(value) {
     return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, ' ').replace(/\s+/g, ' ').trim();
 }
+// Format uniform-case name parts for display without changing saved roster data
+// or altering names that already contain intentional mixed capitalization.
+function tbDisplayName(value) {
+    return String(value || '').trim().replace(/\p{L}[\p{L}\p{M}]*/gu, part => {
+        if (part !== part.toUpperCase() && part !== part.toLowerCase()) return part;
+        const letters = Array.from(part.toLowerCase());
+        return letters.length ? letters[0].toUpperCase() + letters.slice(1).join('') : part;
+    });
+}
 function tbDateISO(value) {
     if (value == null || value === '') return '';
     const raw = String(value).trim();
@@ -453,7 +462,7 @@ window.loadTargetBoard = async function() {
                 rows += `
                     <tr class="border-b border-white/5">
                         <td class="p-3 text-slate-500">${idx + 1}</td>
-                        <td class="p-3 font-bold text-white">${escapeHtml(agent.fullName || agent.name)}</td>
+                        <td class="p-3 font-bold text-white">${escapeHtml(tbDisplayName(agent.fullName || agent.name))}</td>
                         <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-black ${teamClass}">${agent.team === 'RM' ? 'GTM' : agent.team || 'PR'}</span></td>
                         <td class="p-3 text-center text-slate-500">—</td>
                         <td class="p-3 text-center text-slate-500">—</td>
@@ -484,7 +493,7 @@ window.loadTargetBoard = async function() {
             rows += `
                 <tr class="border-b border-white/5 hover:bg-white/5 transition">
                     <td class="p-3 text-slate-500">${idx + 1}</td>
-                    <td class="p-3 font-bold text-white">${escapeHtml(agent.fullName || agent.name)}</td>
+                    <td class="p-3 font-bold text-white">${escapeHtml(tbDisplayName(agent.fullName || agent.name))}</td>
                     <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-black ${teamClass}">${agent.team === 'RM' ? 'GTM' : agent.team || 'PR'}</span></td>
                     <td class="p-3 text-center font-bold text-green-400">${goal.low}</td>
                     <td class="p-3 text-center font-bold text-cyan-400">${goal.high}</td>

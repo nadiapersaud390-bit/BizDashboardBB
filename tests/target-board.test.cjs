@@ -84,3 +84,21 @@ test('board refreshes when an agent saves today’s target', async () => {
   assert.equal(nodes['tb-goal-set'].textContent,1);
   assert.equal(nodes['tb-no-goal'].textContent,0);
 });
+
+
+test('names are consistently presented without changing stored roster names', async () => {
+  const roster = [
+    {userId:'1',fullName:'NICHOLA MANGAR',team:'PR'},
+    {userId:'2',fullName:'Rishanna Shivrattan',team:'BB'},
+    {userId:'3',fullName:"O'MALLEY-ANNE MCDONALD",team:'RM'},
+    {userId:'4',fullName:'<SCRIPT>',team:'PR'}
+  ];
+  const {ctx,nodes} = makeBoard({},roster);
+  await ctx.loadTargetBoard();
+  const html = nodes['tb-table-body'].innerHTML;
+  assert.match(html, /Nichola Mangar/);
+  assert.match(html, /Rishanna Shivrattan/);
+  assert.match(html, /O'Malley-Anne Mcdonald/);
+  assert.match(html, /&lt;Script&gt;/);
+  assert.equal(roster[0].fullName, 'NICHOLA MANGAR');
+});
